@@ -79,14 +79,14 @@ void MainWindow::buildUi() {
     colorControlLayout->addWidget(plusButton);
 
     // Helps when an image has a plain black or white background.
-    skipEdgesButton = new QPushButton("Ignore white/black background: on", root);
+    skipEdgesButton = new QPushButton("Skip near-white/black: on", root);
     skipEdgesButton->setObjectName("toggleButton");
     skipEdgesButton->setCheckable(true);
     skipEdgesButton->setChecked(true);
-    skipEdgesButton->setToolTip("Skips nearly white or black pixels so the palette focuses on the main image colors.");
+    skipEdgesButton->setToolTip("Exclude near-white and near-black pixels anywhere in the image.");
     connect(skipEdgesButton, &QPushButton::toggled, this, [this](bool checked) {
-        skipEdgesButton->setText(checked ? "Ignore white/black background: on"
-                                         : "Ignore white/black background: off");
+        skipEdgesButton->setText(checked ? "Skip near-white/black: on"
+                                         : "Skip near-white/black: off");
         refreshPalette();
     });
 
@@ -300,15 +300,14 @@ void MainWindow::chooseImage() {
 }
 
 void MainWindow::loadImage(const QString& path) {
-    currentImagePath = path;
-
     QPixmap preview(path);
     if (preview.isNull()) {
         statusLabel->setText("This file could not be previewed.");
         return;
     }
 
-    // Keeps the preview inside the card without stretching it.
+    // Keep the previous path and palette together if the preview fails.
+    currentImagePath = path;
     imageLabel->setPixmap(preview.scaled(imageLabel->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
     dropLabel->setText(QFileInfo(path).fileName());
     refreshPalette();
@@ -384,7 +383,7 @@ void MainWindow::renderPalette() {
 
         auto* text = new QLabel(row);
         text->setObjectName("paletteText");
-        text->setText(QString("<b>%1</b><br>%2% of image<br>RGB %3, %4, %5")
+        text->setText(QString("<b>%1</b><br>%2% of sampled pixels<br>RGB %3, %4, %5")
                           .arg(hex)
                           .arg(result.percent, 0, 'f', 1)
                           .arg(result.color.red())
@@ -472,11 +471,13 @@ void MainWindow::saveSwatchImage() {
     image.fill(Qt::white);
 
     QPainter painter(&image);
-    const int blockWidth = width / static_cast<int>(currentPalette.size());
+    const int count = static_cast<int>(currentPalette.size());
 
-    for (int i = 0; i < static_cast<int>(currentPalette.size()); ++i) {
+    for (int i = 0; i < count; ++i) {
         const QColor color = currentPalette[static_cast<size_t>(i)].color;
-        painter.fillRect(i * blockWidth, 0, blockWidth + 1, height, color);
+        const int left = i * width / count;
+        const int right = (i + 1) * width / count;
+        painter.fillRect(left, 0, right - left, height, color);
     }
 
     painter.end();

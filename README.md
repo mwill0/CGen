@@ -1,78 +1,40 @@
 # CGen
 
-CGen is a small Qt desktop app that finds the dominant colors in an image using OpenCV k-means clustering.
+Drop a photo into CGen to pull out a palette of two to eight colors. Click **Copy** next to a swatch to copy its hex value, or export the palette as CSS variables, JSON or a PNG.
 
-I originally made this as an older C++ project a few years ago. This version I rebuilt is more refined with a cleaner structure, Qt 6, CMake, and a more useful UI.
+![The CGen window with the source image and its extracted palette](screenshots/screenshot1.png)
 
-![CGen App](screenshots/screenshot1.png)
+## What the percentages mean
 
-## Functionality
+A white border can take up most of an image. Turn on the filter to exclude near-white and near-black pixels. It applies across the whole image, so a white shirt can disappear from the palette along with the border.
 
-- Opens images with a file picker or drag and drop
-- Uses OpenCV k-means clustering to find the most prominent colors
-- Orders colors by how much of the image they represent
-- Displays each color as a swatch with its hex value, RGB values, and image percentage
-- Lets the user choose between 2 and 8 colors
-- Optionally ignores near-white or near-black background pixels before clustering
-- Copies individual hex colors to the clipboard
-- Exports palettes as CSS variables or JSON
-- Saves the palette as a PNG swatch
+[PaletteExtractor.cpp](src/PaletteExtractor.cpp) scales the longest side to at most 700 pixels. OpenCV groups the remaining pixels with k-means in Lab space. CGen averages the original BGR values within each group for display, then sorts by pixel count. Each percentage is the group's share of the pixels used for clustering. If very few pixels remain, the palette can have fewer entries than requested.
 
-## Tech stack
+## Build
 
-- C++17
-- Qt 6 Widgets
-- OpenCV 4
-- CMake
+Use a C++17 compiler, CMake 3.21 or newer, Qt 6 Core and Widgets, and OpenCV with `core`, `imgproc` and `imgcodecs`. Run the commands from the repository root.
 
-## Color extraction approach
+### macOS with Homebrew
 
-CGen loads the image with OpenCV, resizes large images so clustering stays fast, converts the pixels to Lab color space, and runs k-means clustering.
-
-After clustering, it counts how many pixels belong to each cluster. That count is used to rank the colors by prominence, so the largest color groups show first.
-
-
-## Build on macOS
-
-Install Qt, OpenCV, and CMake first. If Homebrew OpenCV is too heavy on your Mac, a minimal local OpenCV build works too.
-
-```bash
-brew install qtbase cmake
+```sh
+brew install cmake qtbase opencv
+cmake -S . -B build -DCMAKE_PREFIX_PATH="$(brew --prefix qtbase);$(brew --prefix opencv)"
+cmake --build build
+open build/CGen.app
 ```
 
-Then build the app:
+### Linux
 
-```bash
-mkdir build
-cd build
-cmake .. -DCMAKE_PREFIX_PATH="$(brew --prefix qtbase);$HOME/Downloads/opencv-minimal/install"
-cmake --build .
+With the Qt 6 and OpenCV development packages installed, run
+
+```sh
+cmake -S . -B build
+cmake --build build
+./build/CGen
 ```
 
-Run it:
+For custom installations, set `Qt6_DIR` and `OpenCV_DIR` to the directories containing their CMake package files.
 
-```bash
-open CGen.app
-```
+## Check an export
 
-If you build it as a normal executable instead of an app bundle, run:
-
-```bash
-./CGen
-```
-
-## Build on Linux
-
-Install the needed packages first. Package names vary by distro, but you need Qt 6, OpenCV, and CMake.
-
-```bash
-mkdir build
-cd build
-cmake ..
-cmake --build .
-./CGen
-```
-
-## Notes
-
-The default color count is 4 because that was the original CGen idea. I kept that, but made it adjustable so the app is more useful.
+Open an image, choose seven colors and save a PNG. The last swatch should reach the right edge. Try opening an unreadable image, then export JSON. If the original preview is still visible, the JSON should name that original file.
